@@ -22,3 +22,11 @@ The server starts on port 8080.
 | `/staff` | Staff dashboard |
 | `/display` | Queue display |
 | `/report` | Queue report |
+
+## Offices
+- Registrar
+- Cashier
+- OSA
+
+## Author
+cagomoclazaro-alt
