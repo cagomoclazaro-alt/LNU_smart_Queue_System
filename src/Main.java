@@ -189,6 +189,17 @@ public class Main {
             ex.getResponseHeaders().add("Set-Cookie", "staff=; Path=/; Max-Age=0");
             redirect(ex, "/");
         });
+        // App info and icons, so the site can be installed as an app
+        server.createContext("/manifest.json", ex -> {
+            String json = "{\"id\":\"/\",\"name\":\"LNU Smart Queue System\",\"short_name\":\"LNU Queue\","
+                + "\"description\":\"Get a queue ticket for LNU offices.\",\"start_url\":\"/\",\"scope\":\"/\","
+                + "\"display\":\"standalone\",\"background_color\":\"#1a3c8f\",\"theme_color\":\"#1a3c8f\","
+                + "\"icons\":[{\"src\":\"/icon-192.png\",\"sizes\":\"192x192\",\"type\":\"image/png\"},"
+                + "{\"src\":\"/icon-512.png\",\"sizes\":\"512x512\",\"type\":\"image/png\"}]}";
+            sendBytes(ex, "application/manifest+json", json.getBytes(StandardCharsets.UTF_8));
+        });
+        server.createContext("/icon-192.png", ex -> sendBytes(ex, "image/png", icon(192)));
+        server.createContext("/icon-512.png", ex -> sendBytes(ex, "image/png", icon(512)));
         server.start();
         System.out.println("Server started on port " + System.getenv().getOrDefault("PORT", "8080"));
     }
@@ -206,10 +217,37 @@ public class Main {
         return map;
     }
 
+    static void sendBytes(HttpExchange ex, String type, byte[] bytes) throws java.io.IOException {
+        ex.getResponseHeaders().add("Content-Type", type);
+        ex.sendResponseHeaders(200, bytes.length);
+        try (OutputStream os = ex.getResponseBody()) {
+            os.write(bytes);
+        }
+    }
+
+    // Draws a simple yellow ticket on a blue background
+    static byte[] icon(int size) throws java.io.IOException {
+        var img = new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var g = img.createGraphics();
+        g.setColor(new java.awt.Color(0x1a3c8f));
+        g.fillRect(0, 0, size, size);
+        g.setColor(new java.awt.Color(0xf5b301));
+        g.fillRoundRect(size / 5, size * 3 / 10, size * 3 / 5, size * 2 / 5, size / 10, size / 10);
+        g.setColor(new java.awt.Color(0x1a3c8f));
+        g.fillRect(size * 3 / 10, size * 2 / 5, size * 2 / 5, size / 20);
+        g.fillRect(size * 3 / 10, size * 11 / 20, size / 4, size / 20);
+        g.dispose();
+        var out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", out);
+        return out.toByteArray();
+    }
+
     static String page(String title, String body) {
         return "<!DOCTYPE html><html><head><meta charset='utf-8'>"
                 + "<meta name='viewport' content='width=device-width, initial-scale=1'>"
-                + "<title>" + title + "</title><style>"
+                + "<title>" + title + "</title>"
+                + "<link rel='manifest' href='/manifest.json'><meta name='theme-color' content='#1a3c8f'>"
+                + "<link rel='apple-touch-icon' href='/icon-192.png'><style>"
                 + "body{font-family:Arial,sans-serif;max-width:480px;margin:30px auto;padding:0 16px;}"
                 + "h2{color:#1a3c8f;}"
                 + "label{display:block;margin-top:16px;font-weight:bold;}"
