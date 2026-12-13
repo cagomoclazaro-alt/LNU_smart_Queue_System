@@ -33,11 +33,31 @@ public class Main {
         HttpServer server = HttpServer.create(new InetSocketAddress(Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"))), 0);
 
         // Home page: Get Ticket form
-        server.createContext("/", ex -> {
-            if (!ex.getRequestURI().getPath().equals("/")) {
-                send(ex, 404, page("Not found", "<p>Page not found.</p>"));
-                return;
-            }
+          server.createContext("/", ex -> {
+        String path = ex.getRequestURI().getPath();
+    if (path.equals("/login")) {
+      if (ex.getRequestMethod().equalsIgnoreCase("POST")) {
+        String body = new String(ex.getRequestBody().readAllBytes());
+        String pw = "";
+        for (String part : body.split("&")) {
+          if (part.startsWith("password=")) pw = java.net.URLDecoder.decode(part.substring(9), "UTF-8");
+        }
+        if (pw.equals(STAFF_PASSWORD)) {
+          ex.getResponseHeaders().add("Set-Cookie", "staff=" + STAFF_PASSWORD + "; Path=/");
+          redirect(ex, "/staff");
+          return;
+        } else {
+          send(ex, 200, page("Staff Login", "<p>Wrong password</p><a href='/login'>Try again</a>"));
+          return;
+        }
+      }
+      send(ex, 200, page("Staff Login", "<form action='/login' method='post'>Password: <input type='password' name='password'><button>Log in</button></form>"));
+      return;
+    }
+    if (!path.equals("/")) {
+      send(ex, 404, page("Not found", "<p>Page not found.</p>"));
+      return;
+    }
             StringBuilder form = new StringBuilder();
             form.append("<input type='checkbox' id='go' hidden><label for='go' class='start'><span>LNU Smart Queue</span><b>PRESS START</b></label><form action='/get-ticket'>");
             form.append("<label>Office</label><select name='office'>");
