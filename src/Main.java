@@ -15,7 +15,7 @@ public class Main {
     static final List<String> SERVICES = List.of("Enrollment", "Request Documents", "Payment", "Other");
 
     // Staff login: set the STAFF_PASSWORD environment variable on the host to change it
-    static final String STAFF_PASSWORD = System.getenv().getOrDefault("STAFF_PASSWORD", "lnu2026");
+        static final String STAFF_PASSWORD = java.util.Objects.requireNonNull(System.getenv("STAFF_PASSWORD"), "Set the STAFF_PASSWORD environment variable");
     static final String SESSION_TOKEN = UUID.randomUUID().toString();
 
     static boolean isStaff(HttpExchange ex) {
