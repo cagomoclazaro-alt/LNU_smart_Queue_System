@@ -7,14 +7,30 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 public class Main {
     static final QueueManager queue = new QueueManager();
     static final List<String> OFFICES = List.of("Registrar", "Cashier", "OSA");
     static final List<String> SERVICES = List.of("Enrollment", "Request Documents", "Payment", "Other");
 
+    // Staff login: set the STAFF_PASSWORD environment variable on the host to change it
+    static final String STAFF_PASSWORD = System.getenv().getOrDefault("STAFF_PASSWORD", "lnu2026");
+    static final String SESSION_TOKEN = UUID.randomUUID().toString();
+
+    static boolean isStaff(HttpExchange ex) {
+        String c = ex.getRequestHeaders().getFirst("Cookie");
+        return c != null && c.contains("staff=" + SESSION_TOKEN);
+    }
+
+    static void redirect(HttpExchange ex, String to) throws java.io.IOException {
+        ex.getResponseHeaders().add("Location", to);
+        ex.sendResponseHeaders(302, -1);
+        ex.close();
+    }
+
     public static void main(String[] args) throws Exception {
-        HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
+        HttpServer server = HttpServer.create(new InetSocketAddress(Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"))), 0);
 
         // Home page: Get Ticket form
         server.createContext("/", ex -> {
@@ -35,6 +51,7 @@ public class Main {
         });
         // Report page: numbers for each office
         server.createContext("/report", ex -> {
+            if (!isStaff(ex)) { redirect(ex, "/login"); return; }
             StringBuilder body = new StringBuilder();
             for (String office : OFFICES) {
                 long[] r = queue.getReport(office);
@@ -69,6 +86,7 @@ public class Main {
             send(ex, 200, page("Ticket Issued", body));
         });
         server.createContext("/staff", ex -> {
+            if (!isStaff(ex)) { redirect(ex, "/login"); return; }
             Map<String, String> q = parseQuery(ex.getRequestURI().getRawQuery());
             String office = q.getOrDefault("office", "Registrar");
             if (!OFFICES.contains(office)) office = "Registrar";
@@ -103,6 +121,7 @@ public class Main {
             b.append("</ul>");
             b.append("<a href='/staff?office=").append(office).append("&action=next'><button type='button'>Call Next</button></a>");
             b.append("<a href='/staff?office=").append(office).append("&action=complete'><button type='button'>Complete</button></a>");
+            b.append("<p><a href='/report'>View report</a> | <a href='/logout'>Log out</a></p>");
             send(ex, 200, page("Staff Dashboard", b.toString()));
         });
         // Live display for the TV monitor
@@ -128,8 +147,30 @@ public class Main {
                     .replace("<head>", "<head><meta http-equiv='refresh' content='3'><style>html body:not(#x),html body :not(#x){animation:none;}html body,html body h2,html body h3,html body div,html body .ticket h1{animation:none;}</style>");
             send(ex, 200, html);
         });
+        // Staff login
+        server.createContext("/login", ex -> {
+            String err = "";
+            if ("POST".equals(ex.getRequestMethod())) {
+                String body = new String(ex.getRequestBody().readNBytes(2048), StandardCharsets.UTF_8);
+                String pw = parseQuery(body).getOrDefault("password", "");
+                if (pw.equals(STAFF_PASSWORD)) {
+                    ex.getResponseHeaders().add("Set-Cookie", "staff=" + SESSION_TOKEN + "; Path=/; HttpOnly; SameSite=Lax");
+                    redirect(ex, "/staff");
+                    return;
+                }
+                err = "<p><b>Wrong password.</b></p>";
+            }
+            send(ex, 200, page("Staff Login", err
+                + "<form method='post' action='/login'><label>Password</label>"
+                + "<input type='password' name='password' required style='width:100%;padding:14px;font-size:18px;margin-top:6px;box-sizing:border-box;'>"
+                + "<button type='submit'>Log in</button></form><p><a href='/'>Back to student page</a></p>"));
+        });
+        server.createContext("/logout", ex -> {
+            ex.getResponseHeaders().add("Set-Cookie", "staff=; Path=/; Max-Age=0");
+            redirect(ex, "/");
+        });
         server.start();
-        System.out.println("Server started on port 8080");
+        System.out.println("Server started on port " + System.getenv().getOrDefault("PORT", "8080"));
     }
 
     static Map<String, String> parseQuery(String raw) {
