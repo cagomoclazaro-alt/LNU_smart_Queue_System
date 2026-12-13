@@ -40,7 +40,7 @@ public class Main {
         String body = new String(ex.getRequestBody().readAllBytes());
         String pw = "";
         for (String part : body.split("&")) {
-          if (part.startsWith("password=")) pw = java.net.URLDecoder.decode(part.substring(9), "UTF-8");
+          if (part.startsWith("password=")) pw = java.net.URLDecoder.decode(part.substring(9), java.nio.charset.StandardCharsets.UTF_8);
         }
         if (pw.equals(STAFF_PASSWORD)) {
           ex.getResponseHeaders().add("Set-Cookie", "staff=" + STAFF_PASSWORD + "; Path=/");
